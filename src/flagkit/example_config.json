@@ -1,0 +1,38 @@
+{
+  "version": 7,
+  "segments": {
+    "internal": {"attr": "email", "op": "ends_with", "values": ["@acme.example"]},
+    "beta-testers": {"any": [{"segment": "internal"}, {"attr": "beta", "op": "eq", "values": [true]}]}
+  },
+  "flags": {
+    "new-checkout": {
+      "enabled": true,
+      "variants": {"on": true, "off": false},
+      "off_variant": "off",
+      "rules": [
+        {"id": "block-competitors", "if": {"attr": "email", "op": "ends_with", "values": ["@competitor.example"]}, "variant": "off"},
+        {"id": "beta", "if": {"segment": "beta-testers"}, "variant": "on"},
+        {"id": "us-ca-rollout", "if": {"attr": "country", "op": "in", "values": ["US", "CA"]}, "rollout": {"on": 20, "off": 80}}
+      ],
+      "fallthrough": {"variant": "off"}
+    },
+    "search-ranker": {
+      "variants": {"control": "bm25", "a": "hybrid", "b": "learned"},
+      "off_variant": "control",
+      "rules": [
+        {"id": "mobile-old-app", "if": {"all": [{"attr": "platform", "op": "eq", "values": ["ios"]}, {"attr": "app_version", "op": "semver_lt", "values": ["5.0.0"]}]}, "variant": "control"}
+      ],
+      "fallthrough": {"rollout": {"control": 50, "a": 25, "b": 25}, "bucket_by": "key"}
+    },
+    "checkout-upsell": {
+      "prerequisites": [{"flag": "new-checkout", "variant": "on"}],
+      "fallthrough": {"variant": "on"}
+    },
+    "max-cart-items": {
+      "variants": {"default": 50, "high": 200},
+      "off_variant": "default",
+      "rules": [{"id": "enterprise", "if": {"attr": "plan", "op": "eq", "values": ["enterprise"]}, "variant": "high"}],
+      "fallthrough": {"variant": "default"}
+    }
+  }
+}
