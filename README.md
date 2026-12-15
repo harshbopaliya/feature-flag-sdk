@@ -10,10 +10,33 @@ config snapshot. That covers:
 It **fails closed** when the control plane is unreachable for too long.
 
 ```python
+from flagkit.client import FlagClient
+
 flags = FlagClient("https://flags.example/v1/flags", sdk_key=KEY, cache_path="/var/cache/flags.json").start()
 
 if flags.bool("new-checkout", {"key": user.id, "country": user.country, "email": user.email}, default=False):
     ...                                   # default = the SAFE value, served whenever the SDK can't decide
+```
+
+## Tech stack
+
+- Python 3.11+
+- httpx (control-plane polling)
+- FastAPI and uvicorn (`server` extra, control plane)
+- hashlib SHA-256 (rollout bucketing), dataclasses and StrEnum from the standard library
+- pytest and ruff (`dev` extra), GitHub Actions
+
+## Project structure
+
+```
+src/flagkit/
+  client.py            FlagClient: ETag polling, disk cache, staleness, overrides, exposure events
+  config.py            Snapshot, Flag and Rule parsing; evaluation order; bucketing; Reason codes
+  rules.py             targeting operators and composite nodes (all, any, not, segment, clause)
+  control_plane.py     FastAPI control plane: GET with ETag, validated PUT
+  example_config.json  sample config: segments, rollout, experiment, semver, prerequisite
+tests/test_flags.py          the test suite
+.github/workflows/ci.yml     ruff and pytest on every push and pull request
 ```
 
 ## Class design
@@ -126,20 +149,24 @@ The control plane runs the same validation on `PUT` (422), and requires the vers
   batched. A failing analytics sink can't break evaluation.
 - `override()` sets local overrides for tests and incident response.
 
-## Run it
+## Getting started
+
+Prerequisites: Python 3.11 or newer.
 
 ```bash
 pip install -e ".[dev]"
-pytest          # 34 tests
+pytest
 ```
 
-`flagkit/control_plane.py` is a small FastAPI control plane (`GET` with ETag, validated `PUT`).
-`example_config.json` shows segments, rule ordering, a regional rollout, a 3-way experiment,
+The control plane is an optional FastAPI app (`pip install -e ".[server]"`).
+`create_app(initial_config, sdk_key=...)` in `src/flagkit/control_plane.py` returns the app, which
+you can serve with any ASGI server. It serves `GET` with ETag and validated `PUT`.
+`src/flagkit/example_config.json` shows segments, rule ordering, a regional rollout, a 3-way experiment,
 semver targeting, a prerequisite and a numeric flag.
 
 ## Tests
 
-`pytest` runs 34 tests:
+`tests/test_flags.py` covers:
 
 - **Rules:** rule order and reasons; ten operator edge cases (bools aren't numbers, semver isn't a
   string compare, multi-valued attributes, absent attributes, nested `not`/`any`); six kinds of
@@ -152,3 +179,12 @@ semver targeting, a prerequisite and a numeric flag.
 - **Consistency:** replica agreement and per-request snapshot pinning.
 - **Other:** type mismatch and overrides; exposure deduplication and sink failure; control-plane
   validation; evaluation under 50 µs.
+
+## Limits
+
+- The default `sdk_key` in `create_app` is `sdk-demo`. Set a real key in any deployment.
+- The control plane is a small reference implementation, not a hardened service.
+
+## License
+
+MIT, as declared in `pyproject.toml`.
