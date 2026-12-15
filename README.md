@@ -155,7 +155,7 @@ Prerequisites: Python 3.11 or newer.
 
 ```bash
 pip install -e ".[dev]"
-pytest
+pytest          # 34 tests
 ```
 
 The control plane is an optional FastAPI app (`pip install -e ".[server]"`).
@@ -166,7 +166,7 @@ semver targeting, a prerequisite and a numeric flag.
 
 ## Tests
 
-`tests/test_flags.py` covers:
+`pytest` runs 34 tests in `tests/test_flags.py`, covering:
 
 - **Rules:** rule order and reasons; ten operator edge cases (bools aren't numbers, semver isn't a
   string compare, multi-valued attributes, absent attributes, nested `not`/`any`); six kinds of
